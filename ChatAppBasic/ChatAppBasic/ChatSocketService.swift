@@ -74,6 +74,7 @@ final class ChatSocketService: ObservableObject {
         
 
         socket.on("typing") { [weak self] data, ack in
+            print("Typing event received:", data)
             guard let info = data.first as? [String: Any] else {
                 return
             }
@@ -100,7 +101,8 @@ final class ChatSocketService: ObservableObject {
         }
 
         socket.on("seen") { [weak self] data, _ in
-        guard let self, data.first as? Bool == true else { return }
+        guard let self, data.first as? Bool == true else {return }
+            print("Message seen by other person")
         for i in messages.indices where messages[i].isMe { messages[i].seen = true }
         }
 
