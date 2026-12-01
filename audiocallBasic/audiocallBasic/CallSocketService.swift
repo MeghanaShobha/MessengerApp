@@ -6,15 +6,27 @@
 //
 
 
+
 import Foundation
+import Combine
 import SocketIO
 import WebRTC
 
-final class CallSocketService {
+final class CallSocketService: ObservableObject {
+
     private let socket: SocketIOClient
 
     init(socket: SocketIOClient) {
         self.socket = socket
+    }
+
+    func connect(userId: String) {
+        socket.connect()
+        socket.emit("user:connect", ["userId": userId])
+    }
+
+    func disconnect() {
+        socket.disconnect()
     }
 
     func startCall(to: String, offer: RTCSessionDescription) {
@@ -56,7 +68,10 @@ final class CallSocketService {
         socket.emit("call:end", ["to": to])
     }
 
-    func on(_ event: String, handler: @escaping ([Any]) -> Void) {
+    func on(
+        _ event: String,
+        handler: @escaping ([Any]) -> Void
+    ) {
         socket.on(event) { data, _ in
             handler(data)
         }

@@ -30,11 +30,9 @@ final class AudioCallManager: NSObject, ObservableObject {
     private var hasRemoteDescription = false
 
     init(socketService: CallSocketService) {
-
         self.socketService = socketService
 
         RTCInitializeSSL()
-
         factory = RTCPeerConnectionFactory()
 
         super.init()
@@ -87,12 +85,45 @@ final class AudioCallManager: NSObject, ObservableObject {
         configureAudioSession()
     }
 
+    // MARK: SESSION DESCRIPTION CONVERSION
+
+    private func createSessionDescription(
+        from data: [String: Any]
+    ) -> RTCSessionDescription? {
+
+        guard let sdp = data["sdp"] as? String,
+              let typeString = data["type"] as? String else {
+            print("Invalid SDP data")
+            return nil
+        }
+
+        let type: RTCSdpType
+
+        switch typeString {
+        case "offer":
+            type = .offer
+
+        case "answer":
+            type = .answer
+
+        default:
+            print("Invalid SDP type")
+            return nil
+        }
+
+        return RTCSessionDescription(
+            type: type,
+            sdp: sdp
+        )
+    }
+
+    // MARK: AUDIO SESSION
+
     private func configureAudioSession() {
 
         let session = AVAudioSession.sharedInstance()
 
         do {
-
             try session.setCategory(
                 .playAndRecord,
                 mode: .voiceChat,
@@ -107,7 +138,6 @@ final class AudioCallManager: NSObject, ObservableObject {
             print("Audio session configured")
 
         } catch {
-
             print("Audio session error:", error)
         }
     }
@@ -154,14 +184,11 @@ final class AudioCallManager: NSObject, ObservableObject {
                     return
                 }
 
-                let offerData: [String: Any] = [
-                    "type": "offer",
-                    "sdp": offer.sdp
-                ]
+                // FIX 1: Pass RTCSessionDescription directly
 
                 self.socketService.startCall(
                     to: userId,
-                    offer: offerData
+                    offer: offer
                 )
 
                 DispatchQueue.main.async {
@@ -179,28 +206,28 @@ final class AudioCallManager: NSObject, ObservableObject {
         offer: [String: Any]
     ) {
 
-        guard let sdp = offer["sdp"] as? String else {
-            print("Invalid incoming offer")
-            return
-        }
-
         remoteUserId = userId
         callerName = name
+
         pendingCandidates.removeAll()
         hasRemoteDescription = false
 
         createPeerConnection()
 
-        let remoteOffer = RTCSessionDescription(
-            type: .offer,
-            sdp: sdp
-        )
+        guard let remoteOffer = createSessionDescription(
+            from: offer
+        ) else {
+            print("Invalid incoming offer")
+            return
+        }
 
         peerConnection?.setRemoteDescription(remoteOffer) {
             [weak self] error in
 
-            guard let self, error == nil else {
-                print("Remote offer error:", error as Any)
+            guard let self else { return }
+
+            if let error {
+                print("Remote offer error:", error)
                 return
             }
 
@@ -211,6 +238,8 @@ final class AudioCallManager: NSObject, ObservableObject {
                 self.isIncomingCall = true
                 self.callStatus = "Incoming Call"
             }
+
+            print("Remote offer set successfully")
         }
     }
 
@@ -245,14 +274,11 @@ final class AudioCallManager: NSObject, ObservableObject {
                     return
                 }
 
-                let answerData: [String: Any] = [
-                    "type": "answer",
-                    "sdp": answer.sdp
-                ]
+                // FIX 2: Pass RTCSessionDescription directly
 
                 self.socketService.answerCall(
                     to: self.remoteUserId,
-                    answer: answerData
+                    answer: answer
                 )
 
                 DispatchQueue.main.async {
@@ -267,20 +293,20 @@ final class AudioCallManager: NSObject, ObservableObject {
 
     private func receiveAnswer(_ data: [String: Any]) {
 
-        guard let sdp = data["sdp"] as? String else {
+        guard let answer = createSessionDescription(
+            from: data
+        ) else {
+            print("Invalid incoming answer")
             return
         }
-
-        let answer = RTCSessionDescription(
-            type: .answer,
-            sdp: sdp
-        )
 
         peerConnection?.setRemoteDescription(answer) {
             [weak self] error in
 
-            guard let self, error == nil else {
-                print("Remote answer error:", error as Any)
+            guard let self else { return }
+
+            if let error {
+                print("Remote answer error:", error)
                 return
             }
 
@@ -290,6 +316,8 @@ final class AudioCallManager: NSObject, ObservableObject {
             DispatchQueue.main.async {
                 self.callStatus = "Connecting..."
             }
+
+            print("Remote answer set successfully")
         }
     }
 
@@ -299,6 +327,7 @@ final class AudioCallManager: NSObject, ObservableObject {
 
         guard let sdp = data["candidate"] as? String,
               let index = data["sdpMLineIndex"] as? Int else {
+
             print("Invalid ICE candidate")
             return
         }
@@ -364,11 +393,11 @@ final class AudioCallManager: NSObject, ObservableObject {
 
         pendingCandidates.removeAll()
         hasRemoteDescription = false
+        remoteUserId = ""
 
         try? AVAudioSession.sharedInstance().setActive(false)
 
         DispatchQueue.main.async {
-
             self.callStatus = "Call Ended"
             self.isIncomingCall = false
             self.isMuted = false
@@ -441,7 +470,6 @@ final class AudioCallManager: NSObject, ObservableObject {
             }
 
             DispatchQueue.main.async {
-                self?.callStatus = reason
                 self?.endLocalCall()
                 self?.callStatus = reason
             }
@@ -458,15 +486,11 @@ extension AudioCallManager: RTCPeerConnectionDelegate {
         didGenerate candidate: RTCIceCandidate
     ) {
 
-        let candidateData: [String: Any] = [
-            "candidate": candidate.sdp,
-            "sdpMLineIndex": candidate.sdpMLineIndex,
-            "sdpMid": candidate.sdpMid ?? ""
-        ]
+        // FIX 3: Pass RTCIceCandidate directly
 
         socketService.sendICE(
             to: remoteUserId,
-            candidate: candidateData
+            candidate: candidate
         )
 
         print("ICE candidate generated")

@@ -31,7 +31,7 @@ final class ChatSocketService: ObservableObject {
 
     init() {
         manager = SocketManager(
-            socketURL: URL(string: "https://rethink-overlabor-excitable.ngrok-free.dev")!,
+            socketURL: URL(string: "https://meghana-chat-server.onrender.com")!,
             config: [.log(true),.compress]
         )
 

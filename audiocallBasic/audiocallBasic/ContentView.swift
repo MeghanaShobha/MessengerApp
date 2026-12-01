@@ -6,20 +6,35 @@
 //
 
 
-import SwiftUI
 
+import SwiftUI
+import SocketIO
 
 struct ContentView: View {
 
-    @StateObject private var socketService = CallSocketService()
+    private let manager: SocketManager
 
+    @StateObject private var socketService: CallSocketService
     @State private var userId = ""
     @State private var isLoggedIn = false
 
+    init() {
+        let socketManager = SocketManager(
+            socketURL: URL(string: "http://localhost:3000")!,
+            config: [.log(true), .compress]
+        )
+
+        manager = socketManager
+
+        _socketService = StateObject(
+            wrappedValue: CallSocketService(
+                socket: socketManager.defaultSocket
+            )
+        )
+    }
+
     var body: some View {
-
         NavigationStack {
-
             VStack(spacing: 25) {
 
                 if isLoggedIn {
@@ -48,18 +63,23 @@ struct ContentView: View {
 
                     Button("Connect") {
 
-                        guard !userId.isEmpty else {
+                        let id = userId.trimmingCharacters(
+                            in: .whitespacesAndNewlines
+                        )
+
+                        guard !id.isEmpty else {
                             return
                         }
 
-                        socketService.connect(
-                            userId: userId
-                        )
-
+                        socketService.connect(userId: id)
                         isLoggedIn = true
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(userId.isEmpty)
+                    .disabled(
+                        userId.trimmingCharacters(
+                            in: .whitespacesAndNewlines
+                        ).isEmpty
+                    )
                 }
 
                 Spacer()
@@ -68,4 +88,8 @@ struct ContentView: View {
             .navigationTitle("AudioCallApp")
         }
     }
+}
+
+#Preview {
+    ContentView()
 }
