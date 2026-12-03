@@ -1,27 +1,26 @@
 //
-//  RegistrationView.swift
-//  Registration_screen
+//  Registrationform.swift
+//  Registration_Form
 //
 //  Created by Meghana IOS on 01/12/26.
 //
 
 import SwiftUI
 import PhotosUI
-
 #if canImport(UIKit)
 import UIKit
 #elseif canImport(AppKit)
 import AppKit
 #endif
 
-// MARK: - Models
+// MARK: - Enums
 
 enum Gender: String, CaseIterable, Identifiable {
     case unselected = "Select Gender"
     case male = "Male"
     case female = "Female"
     case nonBinary = "Non-Binary"
-    case preferNotToSay = "Prefer not to say"
+    case preferNotToSay = "Prefer Not to Say"
 
     var id: String { rawValue }
 }
@@ -29,16 +28,17 @@ enum Gender: String, CaseIterable, Identifiable {
 enum CountryOption: String, CaseIterable, Identifiable {
     case unselected = "Select Country"
     case india = "India"
-    case unitedStates = "United States"
-    case unitedKingdom = "United Kingdom"
-    case canada = "Canada"
+    case usa = "USA"
     case australia = "Australia"
-    case other = "Other"
+    case newZealand = "New Zealand"
+    case others = "Others"
 
     var id: String { rawValue }
 }
 
-struct RegistrationProfile: Identifiable, Equatable {
+// MARK: - Model
+
+struct Registrationform: Identifiable {
     let id: UUID
     var photoData: Data?
     var firstName: String
@@ -65,17 +65,25 @@ struct RegistrationProfile: Identifiable, Equatable {
     }
 
     var resolvedCountry: String {
-        country == .other ? customCountry : country.rawValue
+        country == .others ? customCountry : country.rawValue
     }
 
     var age: Int {
         Calendar.current.dateComponents([.year], from: dob, to: Date()).year ?? 0
     }
+
+    var fullAddress: String {
+        [addressLine1, addressLine2, addressLine3, city, state, resolvedCountry, pincode]
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: ", ")
+    }
 }
 
-// MARK: - Main View
+// MARK: - View
 
-struct RegistrationView: View {
+struct Registrationform1: View {
+
     private enum ActiveTab: String, CaseIterable, Identifiable {
         case form = "Registration"
         case list = "Saved Profiles"
@@ -83,31 +91,32 @@ struct RegistrationView: View {
         var id: String { rawValue }
     }
 
-    @State private var activeTab: ActiveTab = .form
-    @State private var profiles: [RegistrationProfile] = []
+    private let accent = LinearGradient(
+        colors: [Color.blue, Color.purple],
+        startPoint: .leading,
+        endPoint: .trailing
+    )
 
-    // Edit & Delete State
+    @State private var activeTab: ActiveTab = .form
+    @State private var profiles: [Registrationform] = []
+
     @State private var editingProfileID: UUID?
-    @State private var profileToDelete: RegistrationProfile?
+    @State private var profileToDelete: Registrationform?
     @State private var showDeleteAlert = false
 
-    // Photo State
     @State private var selectedItem: PhotosPickerItem?
     @State private var photoData: Data?
     @State private var selectedImage: Image?
 
-    // Personal Details
     @State private var firstName = ""
     @State private var middleName = ""
     @State private var lastName = ""
     @State private var dob = Calendar.current.date(byAdding: .year, value: -20, to: Date()) ?? Date()
     @State private var gender: Gender = .unselected
 
-    // Contact Details
     @State private var email = ""
     @State private var phoneNumber = ""
 
-    // Address Details
     @State private var addressLine1 = ""
     @State private var addressLine2 = ""
     @State private var addressLine3 = ""
@@ -117,21 +126,25 @@ struct RegistrationView: View {
     @State private var customCountry = ""
     @State private var pincode = ""
 
-    // Validation & Feedback
     @State private var hasAttemptedSubmit = false
     @State private var statusBanner: String?
 
+    // MARK: Body
+
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                Picker("View", selection: $activeTab) {
+            VStack(spacing: 12) {
+                Picker("view", selection: $activeTab) {
                     Text(editingProfileID == nil ? "Register" : "Edit Profile")
                         .tag(ActiveTab.form)
                     Text("Saved (\(profiles.count))")
                         .tag(ActiveTab.list)
                 }
                 .pickerStyle(.segmented)
-                .padding()
+                .padding(6)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                .padding(.horizontal)
+                .padding(.top, 8)
 
                 if activeTab == .form {
                     registrationForm
@@ -139,10 +152,21 @@ struct RegistrationView: View {
                     savedProfilesList
                 }
             }
+            // Background image applied to the whole screen (both tabs)
+            .background {
+                Color.clear
+                    .overlay(
+                        Image("plainbackground2")
+                            .resizable()
+                            .scaledToFill()
+                    )
+                    .clipped()
+                    .ignoresSafeArea()
+            }
             .navigationTitle(
                 activeTab == .list
-                    ? "Saved Registrations"
-                    : (editingProfileID == nil ? "Registration Form" : "Edit Registration")
+                ? "Saved Registrations"
+                : (editingProfileID == nil ? "Registration Form" : "Edit Registration")
             )
             .toolbar {
                 if activeTab == .form {
@@ -156,9 +180,9 @@ struct RegistrationView: View {
         }
         .task(id: selectedItem) {
             guard let selectedItem,
-                  let data = try? await selectedItem.loadTransferable(type: Data.self) else {
-                return
-            }
+                  let data = try? await selectedItem.loadTransferable(type: Data.self)
+            else { return }
+
             photoData = data
             selectedImage = makeImage(from: data)
         }
@@ -178,221 +202,230 @@ struct RegistrationView: View {
         }
     }
 
-    // MARK: - Registration Form
+    // MARK: Registration form
 
     private var registrationForm: some View {
-        Form {
-            if let statusBanner {
-                Section {
+        ScrollView {
+            VStack(spacing: 16) {
+
+                if let statusBanner {
                     Label(statusBanner, systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
                         .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.green)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding()
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
                 }
-            }
 
-            // 1. Photo Upload (Optional)
-            Section {
-                HStack(spacing: 16) {
-                    if let selectedImage {
-                        selectedImage
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 84, height: 84)
-                            .clipShape(Circle())
-                    } else {
-                        Image(systemName: "person.crop.circle.fill")
-                            .resizable()
-                            .frame(width: 84, height: 84)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        PhotosPicker(selection: $selectedItem, matching: .images) {
-                            Label(
-                                selectedImage == nil ? "Upload Photo" : "Change Photo",
-                                systemImage: "photo.on.rectangle"
-                            )
-                        }
-                        .buttonStyle(.borderedProminent)
-
-                        if selectedImage != nil {
-                            Button("Remove Photo", role: .destructive) {
-                                removePhoto()
+                // Photo
+                sectionCard("Profile Photo (Optional)", icon: "camera.fill") {
+                    HStack(spacing: 16) {
+                        ZStack {
+                            if let selectedImage {
+                                selectedImage
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: 88, height: 88)
+                                    .clipShape(Circle())
+                            } else {
+                                Image(systemName: "person.crop.circle.fill")
+                                    .resizable()
+                                    .frame(width: 88, height: 88)
+                                    .foregroundStyle(.secondary)
                             }
-                            .buttonStyle(.borderless)
-                            .font(.subheadline)
                         }
-                    }
-                }
-                .padding(.vertical, 4)
-            } header: {
-                Text("Profile Photo (Optional)")
-            }
+                        .overlay(Circle().stroke(accent, lineWidth: 3))
 
-            // 2. Personal Information
-            Section {
-                validatedTextField(
-                    label: "First Name *",
-                    placeholder: "Enter first name",
-                    text: $firstName,
-                    error: firstNameError
-                )
+                        VStack(alignment: .leading, spacing: 8) {
+                            PhotosPicker(selection: $selectedItem, matching: .images) {
+                                Label(
+                                    selectedImage == nil ? "Upload photo" : "Change photo",
+                                    systemImage: "photo.on.rectangle"
+                                )
+                            }
+                            .buttonStyle(.borderedProminent)
 
-                validatedTextField(
-                    label: "Middle Name",
-                    placeholder: "Enter middle name (optional)",
-                    text: $middleName,
-                    error: middleNameError
-                )
-
-                validatedTextField(
-                    label: "Last Name *",
-                    placeholder: "Enter last name",
-                    text: $lastName,
-                    error: lastNameError
-                )
-
-                VStack(alignment: .leading, spacing: 4) {
-                    DatePicker(
-                        "Date of Birth *",
-                        selection: $dob,
-                        in: ...Date(),
-                        displayedComponents: .date
-                    )
-
-                    LabeledContent("Age") {
-                        Text("\(calculatedAge) years")
-                            .foregroundStyle(dobError == nil ? Color.secondary : Color.red)
-                    }
-
-                    if let dobError {
-                        errorText(dobError)
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Picker("Gender *", selection: $gender) {
-                        ForEach(Gender.allCases) { option in
-                            Text(option.rawValue).tag(option)
+                            if selectedItem != nil || selectedImage != nil {
+                                Button("Remove Photo", role: .destructive) {
+                                    removePhoto()
+                                }
+                                .buttonStyle(.borderless)
+                                .font(.subheadline)
+                            }
                         }
-                    }
-
-                    if let genderError {
-                        errorText(genderError)
-                    }
-                }
-            } header: {
-                Text("Personal Details")
-            }
-
-            // 3. Contact Information
-            Section {
-                validatedTextField(
-                    label: "Email ID *",
-                    placeholder: "name@example.com",
-                    text: $email,
-                    error: emailError
-                )
-
-                validatedTextField(
-                    label: "Phone Number *",
-                    placeholder: "+91 9876543210",
-                    text: $phoneNumber,
-                    error: phoneError
-                )
-            } header: {
-                Text("Contact Details")
-            }
-
-            // 4. Address Information
-            Section {
-                validatedTextField(
-                    label: "Address Line 1 *",
-                    placeholder: "House / Flat / Building",
-                    text: $addressLine1,
-                    error: addressLine1Error
-                )
-
-                validatedTextField(
-                    label: "Address Line 2",
-                    placeholder: "Street / Area (optional)",
-                    text: $addressLine2,
-                    error: nil
-                )
-
-                validatedTextField(
-                    label: "Address Line 3",
-                    placeholder: "Landmark (optional)",
-                    text: $addressLine3,
-                    error: nil
-                )
-
-                validatedTextField(
-                    label: "City *",
-                    placeholder: "Enter city",
-                    text: $city,
-                    error: cityError
-                )
-
-                validatedTextField(
-                    label: "State *",
-                    placeholder: "Enter state",
-                    text: $state,
-                    error: stateError
-                )
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Picker("Country *", selection: $country) {
-                        ForEach(CountryOption.allCases) { option in
-                            Text(option.rawValue).tag(option)
-                        }
-                    }
-
-                    if let countryError {
-                        errorText(countryError)
+                        Spacer(minLength: 0)
                     }
                 }
 
-                if country == .other {
+                // Personal
+                sectionCard("Personal Details", icon: "person.fill") {
                     validatedTextField(
-                        label: "Specify Country *",
-                        placeholder: "Enter country name",
-                        text: $customCountry,
-                        error: customCountryError
+                        label: "First Name *",
+                        placeholder: "Enter first name",
+                        text: $firstName,
+                        error: firstNameError
+                    )
+
+                    validatedTextField(
+                        label: "Middle Name",
+                        placeholder: "Enter middle name (optional)",
+                        text: $middleName,
+                        error: middleNameError
+                    )
+
+                    validatedTextField(
+                        label: "Last Name *",
+                        placeholder: "Enter last name",
+                        text: $lastName,
+                        error: lastNameError
+                    )
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        DatePicker("Date of Birth *", selection: $dob, in: ...Date(), displayedComponents: .date)
+                        HStack {
+                            Text("Age")
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text("\(calculateAge) years")
+                                .fontWeight(.medium)
+                                .foregroundStyle(dobError == nil ? Color.primary : Color.red)
+                        }
+                        .font(.subheadline)
+                        if let dobError {
+                            errorText(dobError)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("Gender *")
+                            Spacer()
+                            Picker("Gender", selection: $gender) {
+                                ForEach(Gender.allCases) { option in
+                                    Text(option.rawValue).tag(option)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                        }
+                        if let genderError {
+                            errorText(genderError)
+                        }
+                    }
+                }
+
+                // Contact
+                sectionCard("Contact Details", icon: "phone.fill") {
+                    validatedTextField(
+                        label: "Email ID *",
+                        placeholder: "name@gmail.com",
+                        text: $email,
+                        error: emailError
+                    )
+
+                    validatedTextField(
+                        label: "Phone Number *",
+                        placeholder: "+91 9876543210",
+                        text: $phoneNumber,
+                        error: phoneError
                     )
                 }
 
-                validatedTextField(
-                    label: "Pincode / Postal Code *",
-                    placeholder: country == .india ? "6-digit PIN (e.g. 560001)" : "Enter postal code",
-                    text: $pincode,
-                    error: pincodeError
-                )
-            } header: {
-                Text("Address Details")
-            } footer: {
-                Text("Fields marked with * are mandatory.")
-            }
+                // Address
+                sectionCard(
+                    "Address Details",
+                    icon: "mappin.and.ellipse",
+                    footer: "Fields marked with * are mandatory"
+                ) {
+                    validatedTextField(
+                        label: "Address Line 1 *",
+                        placeholder: "House / flat / building",
+                        text: $addressLine1,
+                        error: addressLine1Error
+                    )
 
-            // 5. Submit / Update Action
-            Section {
+                    validatedTextField(
+                        label: "Address Line 2",
+                        placeholder: "Street / Area (optional)",
+                        text: $addressLine2,
+                        error: nil
+                    )
+
+                    validatedTextField(
+                        label: "Address Line 3",
+                        placeholder: "Landmark (optional)",
+                        text: $addressLine3,
+                        error: nil
+                    )
+
+                    validatedTextField(
+                        label: "City *",
+                        placeholder: "Enter city",
+                        text: $city,
+                        error: cityError
+                    )
+
+                    validatedTextField(
+                        label: "State *",
+                        placeholder: "Enter state",
+                        text: $state,
+                        error: stateError
+                    )
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("Country *")
+                            Spacer()
+                            Picker("Country", selection: $country) {
+                                ForEach(CountryOption.allCases) { option in
+                                    Text(option.rawValue).tag(option)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                        }
+                        if let countryError {
+                            errorText(countryError)
+                        }
+                    }
+
+                    if country == .others {
+                        validatedTextField(
+                            label: "Specify Country *",
+                            placeholder: "Enter country name",
+                            text: $customCountry,
+                            error: customCountryError
+                        )
+                    }
+
+                    validatedTextField(
+                        label: "Pincode / Postal Code *",
+                        placeholder: country == .india ? "6-digit PIN (e.g. 560001)" : "Enter postal code",
+                        text: $pincode,
+                        error: pincodeError
+                    )
+                }
+
+                // Submit
                 Button {
                     submitForm()
                 } label: {
                     Text(editingProfileID == nil ? "Submit Registration" : "Update Registration")
-                        .frame(maxWidth: .infinity)
                         .fontWeight(.semibold)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .foregroundStyle(.white)
+                        .background(accent, in: RoundedRectangle(cornerRadius: 14))
+                        .shadow(color: .black.opacity(0.2), radius: 6, x: 0, y: 3)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
+                .buttonStyle(.plain)
+                .padding(.bottom, 24)
             }
+            .padding(.horizontal)
+            .padding(.top, 4)
         }
-        .formStyle(.grouped)
+        .scrollDismissesKeyboard(.interactively)
     }
 
-    // MARK: - Saved Profiles List (Edit & Delete)
+    // MARK: Saved profiles
 
     private var savedProfilesList: some View {
         Group {
@@ -401,7 +434,7 @@ struct RegistrationView: View {
                     Image(systemName: "person.text.rectangle")
                         .font(.system(size: 48))
                         .foregroundStyle(.secondary)
-                    Text("No Registrations Yet")
+                    Text("No registrations yet")
                         .font(.headline)
                     Text("Submit the registration form to view, edit, or delete saved profiles.")
                         .font(.subheadline)
@@ -414,87 +447,121 @@ struct RegistrationView: View {
                     }
                     .buttonStyle(.borderedProminent)
                 }
+                .padding(24)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+                .padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List {
-                    ForEach(profiles) { profile in
-                        profileRow(profile)
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button(role: .destructive) {
-                                    confirmDelete(profile)
-                                } label: {
-                                    Label("Delete", systemImage: "trash")
-                                }
-
-                                Button {
-                                    startEditing(profile)
-                                } label: {
-                                    Label("Edit", systemImage: "pencil")
-                                }
-                                .tint(.blue)
-                            }
+                ScrollView {
+                    LazyVStack(spacing: 16) {
+                        ForEach(profiles) { profile in
+                            profileCard(profile)
+                        }
                     }
+                    .padding()
                 }
             }
         }
     }
 
-    private func profileRow(_ profile: RegistrationProfile) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            if let data = profile.photoData, let image = makeImage(from: data) {
-                image
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: 52, height: 52)
-                    .clipShape(Circle())
-            } else {
-                Image(systemName: "person.crop.circle.fill")
-                    .resizable()
-                    .frame(width: 52, height: 52)
-                    .foregroundStyle(.secondary)
+    private func profileCard(_ profile: Registrationform) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+
+            HStack(spacing: 14) {
+                if let data = profile.photoData, let image = makeImage(from: data) {
+                    image
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 72, height: 72)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(accent, lineWidth: 2))
+                } else {
+                    Image(systemName: "person.crop.circle.fill")
+                        .resizable()
+                        .frame(width: 72, height: 72)
+                        .foregroundStyle(.secondary)
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(profile.fullName)
+                        .font(.title3.weight(.semibold))
+                    Text("\(profile.age) yrs • \(profile.gender.rawValue)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
             }
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(profile.fullName)
-                    .font(.headline)
+            Divider()
 
-                Text("\(profile.age) yrs • \(profile.gender.rawValue)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+            detailRow(icon: "calendar",
+                      text: profile.dob.formatted(date: .abbreviated, time: .omitted))
+            detailRow(icon: "envelope.fill", text: profile.email)
+            detailRow(icon: "phone.fill", text: profile.phoneNumber)
+            detailRow(icon: "mappin.and.ellipse", text: profile.fullAddress)
 
-                Text("\(profile.email) • \(profile.phoneNumber)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            Divider()
 
-                Text("\(profile.city), \(profile.state), \(profile.resolvedCountry) - \(profile.pincode)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Spacer()
-
-            HStack(spacing: 8) {
+            HStack {
+                Spacer()
                 Button {
                     startEditing(profile)
                 } label: {
-                    Image(systemName: "pencil")
+                    Label("Edit", systemImage: "pencil")
                 }
                 .buttonStyle(.bordered)
-                .help("Edit registration")
 
                 Button(role: .destructive) {
                     confirmDelete(profile)
                 } label: {
-                    Image(systemName: "trash")
+                    Label("Delete", systemImage: "trash")
                 }
                 .buttonStyle(.bordered)
-                .help("Delete registration")
             }
         }
-        .padding(.vertical, 4)
+        .padding()
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+        .shadow(color: .black.opacity(0.15), radius: 6, x: 0, y: 3)
     }
 
-    // MARK: - Reusable Field Builder
+    private func detailRow(icon: String, text: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: icon)
+                .foregroundStyle(.blue)
+                .frame(width: 20)
+            Text(text)
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+    }
+
+    // MARK: Reusable UI pieces
+
+    private func sectionCard<Content: View>(
+        _ title: String,
+        icon: String,
+        footer: String? = nil,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label(title, systemImage: icon)
+                .font(.headline)
+                .foregroundStyle(.blue)
+
+            content()
+
+            if let footer {
+                Text(footer)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+        .shadow(color: .black.opacity(0.12), radius: 6, x: 0, y: 3)
+    }
 
     private func validatedTextField(
         label: String,
@@ -502,19 +569,24 @@ struct RegistrationView: View {
         text: Binding<String>,
         error: String?
     ) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(label)
-                .font(.caption)
+                .font(.caption.weight(.medium))
                 .foregroundStyle(.secondary)
 
             TextField("", text: text, prompt: Text(placeholder))
                 .labelsHidden()
+                .padding(12)
+                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(error == nil ? Color.clear : Color.red.opacity(0.7), lineWidth: 1)
+                )
 
             if let error {
                 errorText(error)
             }
         }
-        .padding(.vertical, 2)
     }
 
     private func errorText(_ message: String) -> some View {
@@ -523,9 +595,9 @@ struct RegistrationView: View {
             .foregroundStyle(.red)
     }
 
-    // MARK: - Computed Properties & Validation
+    // MARK: Validation
 
-    private var calculatedAge: Int {
+    private var calculateAge: Int {
         Calendar.current.dateComponents([.year], from: dob, to: Date()).year ?? 0
     }
 
@@ -543,7 +615,7 @@ struct RegistrationView: View {
     private var middleNameError: String? {
         guard hasAttemptedSubmit else { return nil }
         let value = middleName.trimmed
-        if value.isEmpty { return nil } // Optional
+        if value.isEmpty { return nil }
         if !matches(value, pattern: #"^[\p{L} .'-]+$"#) {
             return "Middle name can only contain letters."
         }
@@ -564,22 +636,21 @@ struct RegistrationView: View {
     private var dobError: String? {
         guard hasAttemptedSubmit else { return nil }
         if dob > Date() { return "Date of birth cannot be in the future." }
-        if calculatedAge < 13 { return "Minimum age for registration is 13 years." }
-        if calculatedAge > 120 { return "Please enter a valid date of birth." }
+        if calculateAge > 120 { return "Please enter a valid date of birth." }
         return nil
     }
 
     private var genderError: String? {
         guard hasAttemptedSubmit else { return nil }
-        return gender == .unselected ? "Please select a gender." : nil
+        return gender == .unselected ? "Please select your gender." : nil
     }
 
     private var emailError: String? {
         guard hasAttemptedSubmit else { return nil }
         let value = email.trimmed
-        if value.isEmpty { return "Email ID is required." }
+        if value.isEmpty { return "Email is required." }
         if !matches(value, pattern: #"^[A-Z0-9a-z._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$"#) {
-            return "Please enter a valid email address."
+            return "Please enter a valid email ID."
         }
         return nil
     }
@@ -588,10 +659,12 @@ struct RegistrationView: View {
         guard hasAttemptedSubmit else { return nil }
         let value = phoneNumber.trimmed
         if value.isEmpty { return "Phone number is required." }
+
         let stripped = value.replacingOccurrences(of: #"[\s\-\(\)]"#, with: "", options: .regularExpression)
         let digitsOnly = stripped.hasPrefix("+") ? String(stripped.dropFirst()) : stripped
+
         guard digitsOnly.allSatisfy(\.isNumber), (10...15).contains(digitsOnly.count) else {
-            return "Enter a valid phone number (10–15 digits)."
+            return "Enter a valid phone number."
         }
         return nil
     }
@@ -626,26 +699,24 @@ struct RegistrationView: View {
 
     private var countryError: String? {
         guard hasAttemptedSubmit else { return nil }
-        return country == .unselected ? "Please select a country." : nil
+        return country == .unselected ? "Please select your country." : nil
     }
 
     private var customCountryError: String? {
-        guard hasAttemptedSubmit, country == .other else { return nil }
-        let value = customCountry.trimmed
-        if value.isEmpty { return "Please enter your country name." }
-        return nil
+        guard hasAttemptedSubmit, country == .others else { return nil }
+        return customCountry.trimmed.isEmpty ? "Please enter your country name." : nil
     }
 
     private var pincodeError: String? {
         guard hasAttemptedSubmit else { return nil }
         let value = pincode.trimmed
-        if value.isEmpty { return "Pincode / Postal Code is required." }
+        if value.isEmpty { return "Please enter your pincode." }
         if country == .india {
-            if !matches(value, pattern: #"^[1-9][0-9]{5}$"#) {
-                return "Indian pincode must be 6 digits and cannot start with 0."
+            if !matches(value, pattern: #"^[1-9]\d{5}$"#) {
+                return "Please enter a valid 6-digit pincode."
             }
         } else if !matches(value, pattern: #"^[A-Za-z0-9 -]{4,10}$"#) {
-            return "Postal code must be 4–10 letters or digits."
+            return "Postal code must be 4-10 letters or digits."
         }
         return nil
     }
@@ -668,7 +739,7 @@ struct RegistrationView: View {
         ].allSatisfy { $0 == nil }
     }
 
-    // MARK: - Actions
+    // MARK: Actions
 
     private func submitForm() {
         hasAttemptedSubmit = true
@@ -676,7 +747,7 @@ struct RegistrationView: View {
 
         guard isFormValid else { return }
 
-        let profile = RegistrationProfile(
+        let profile = Registrationform(
             id: editingProfileID ?? UUID(),
             photoData: photoData,
             firstName: firstName.trimmed,
@@ -700,20 +771,19 @@ struct RegistrationView: View {
            let index = profiles.firstIndex(where: { $0.id == editingID }) {
             profiles[index] = profile
             resetForm()
-            statusBanner = "Registration updated for \(profile.fullName)."
+            statusBanner = "Registration updated for \(profile.fullName)"
         } else {
             profiles.insert(profile, at: 0)
             resetForm()
-            statusBanner = "Registration saved for \(profile.fullName)."
+            statusBanner = "Registration added for \(profile.fullName)"
         }
     }
 
-    private func startEditing(_ profile: RegistrationProfile) {
+    private func startEditing(_ profile: Registrationform) {
         editingProfileID = profile.id
         photoData = profile.photoData
-        selectedImage = profile.photoData.flatMap(makeImage(from:))
+        selectedImage = profile.photoData.flatMap { makeImage(from: $0) }
         selectedItem = nil
-
         firstName = profile.firstName
         middleName = profile.middleName
         lastName = profile.lastName
@@ -729,18 +799,17 @@ struct RegistrationView: View {
         country = profile.country
         customCountry = profile.customCountry
         pincode = profile.pincode
-
         hasAttemptedSubmit = false
         statusBanner = nil
         activeTab = .form
     }
 
-    private func confirmDelete(_ profile: RegistrationProfile) {
+    private func confirmDelete(_ profile: Registrationform) {
         profileToDelete = profile
         showDeleteAlert = true
     }
 
-    private func deleteProfile(_ profile: RegistrationProfile) {
+    private func deleteProfile(_ profile: Registrationform) {
         profiles.removeAll { $0.id == profile.id }
         if editingProfileID == profile.id {
             resetForm()
@@ -776,7 +845,7 @@ struct RegistrationView: View {
         statusBanner = nil
     }
 
-    // MARK: - Helpers
+    // MARK: Helpers
 
     private func matches(_ value: String, pattern: String) -> Bool {
         value.range(of: pattern, options: .regularExpression) != nil
@@ -802,5 +871,5 @@ private extension String {
 }
 
 #Preview {
-    RegistrationView()
+    Registrationform1()
 }

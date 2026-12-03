@@ -11,7 +11,7 @@ import SwiftUI
 struct Registration_FormApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            Registrationform1()
         }
     }
 }
