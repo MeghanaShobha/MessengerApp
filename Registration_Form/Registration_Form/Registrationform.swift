@@ -113,7 +113,8 @@ struct Registrationform1: View {
         
         @State private var hasAttemptedSubmit: Bool = false
         @State private var statusBanner: String?
-        
+     
+    
         var body: some View {
             NavigationStack{
                     VStack(spacing: 12){
@@ -138,7 +139,7 @@ struct Registrationform1: View {
                     .background{
                         Color.clear
                             .overlay(
-                                Image("plainbackground7")
+                                Image("plainbackground")
                                     .resizable()
                                     .scaledToFill()
                             )
@@ -232,10 +233,11 @@ struct Registrationform1: View {
                 
                 sectionCard("Personal Details", icon: "person.fill"){
                     validatedTextField(
-                        label: "First Name",
+                        label: "First Name *",
                         placeholder:"Enter first name",
                         text: $firstName,
-                        error:firstNameError
+                        error:firstNameError,
+                        
                     )
                     
                     validatedTextField(
@@ -246,7 +248,7 @@ struct Registrationform1: View {
                     )
                     
                     validatedTextField(
-                        label:"Last Name",
+                        label:"Last Name *",
                         placeholder: "Enter last name",
                         text: $lastName,
                         error:lastNameError
@@ -254,15 +256,15 @@ struct Registrationform1: View {
                     
                     VStack(alignment: .leading, spacing: 4) {
                         DatePicker("Date of Birth *",selection: $dob, in: ...Date(), displayedComponents: .date)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.primary)
                         HStack{
                             Text("Age")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.primary)
                             Spacer()
                             Text("\(calculateAge) years")
-                                .foregroundStyle(dobError == nil ? Color.secondary : Color.red)
+                                .foregroundStyle(dobError == nil ? Color.primary : Color.red)
                         }
-                        .font(.subheadline)
+                        
                         if let dobError{
                             errorText(dobError)
                         }
@@ -270,7 +272,7 @@ struct Registrationform1: View {
                     VStack(alignment: .leading, spacing: 6){
                         HStack{
                             Text("Gender *")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.primary)
                             Spacer()
                             Picker("Gender", selection: $gender) {
                                 ForEach(Gender.allCases) {option in Text(option.rawValue).tag(option)
@@ -304,6 +306,7 @@ struct Registrationform1: View {
                     "Address Details",
                     icon: "mappin.and.ellipse",
                     footer: "Fields marked with * are mandatory"
+                    
                 ) {
                     validatedTextField(
                         label: "Address line 1 *",
@@ -382,8 +385,8 @@ struct Registrationform1: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .foregroundStyle(.white)
-                        .background(accent, in: RoundedRectangle(cornerRadius: 14))
-                        .shadow(color: .black.opacity(0.2), radius: 6, x: 0, y: 3)
+                        .background(.blue, in: RoundedRectangle(cornerRadius: 14))
+                        
                 }
                 .buttonStyle(.plain)
                 .padding(.bottom, 24)
@@ -497,6 +500,7 @@ struct Registrationform1: View {
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
             .shadow(color: .black.opacity(0.15), radius: 6, x: 0, y: 3)
         }
+    
         private func sectionCard<Content: View>(
             _ title: String,
             icon: String,
@@ -516,6 +520,7 @@ struct Registrationform1: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
@@ -533,6 +538,7 @@ struct Registrationform1: View {
             Spacer(minLength: 0)
         }
     }
+ 
             private func validatedTextField(
                 label: String,
                 placeholder: String,
@@ -541,8 +547,7 @@ struct Registrationform1: View {
             ) -> some View {
                 VStack(alignment: .leading, spacing: 4){
                     Text(label)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.primary)
                     
                     TextField("", text: text, prompt: Text(placeholder))
                         .labelsHidden()
@@ -852,6 +857,7 @@ struct Registrationform1: View {
             }
             
         }
+   
         private extension String{
             var trimmed: String {
                 trimmingCharacters(in: .whitespacesAndNewlines)
