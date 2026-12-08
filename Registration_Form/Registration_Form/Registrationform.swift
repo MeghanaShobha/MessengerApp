@@ -92,6 +92,7 @@ struct Registrationform1: View {
         @State private var selectedItem: PhotosPickerItem?
         @State private var photoData : Data?
         @State private var selectedImage : Image?
+        @State private var showPhotoEditor = false
         
         @State private var firstName = ""
         @State private var middleName = ""
@@ -167,6 +168,16 @@ struct Registrationform1: View {
                 photoData = data
                 selectedImage = makeImage(from: data)
             }
+            .sheet(isPresented: $showPhotoEditor) {
+                #if canImport(UIKit)
+                if let currentData = photoData {
+                    PhotoEditorView(imageData: currentData) { editedData in
+                        photoData = editedData
+                        selectedImage = makeImage(from: editedData)
+                    }
+                }
+                #endif
+            }
             .alert(
                 "Delete Registration",
                 isPresented: $showDeleteAlert,
@@ -200,7 +211,7 @@ struct Registrationform1: View {
                             if let selectedImage{
                                 selectedImage
                                     .resizable()
-                                    .scaledToFit()
+                                    .scaledToFill()
                                     .frame(width: 84, height: 84)
                                     .clipShape(Circle())
                             }else{
@@ -211,22 +222,40 @@ struct Registrationform1: View {
                             }
                         }
                        
-                        VStack(alignment: .leading, spacing: 8){
-                            PhotosPicker(selection: $selectedItem,matching: .images){
+                        VStack(alignment: .leading, spacing: 10) {
+
+                            PhotosPicker(selection: $selectedItem, matching: .images) {
                                 Label(
-                                    selectedImage == nil ? "Upload photo" : "change photo",
+                                    selectedImage == nil ? "Upload photo" : "Change photo",
                                     systemImage: "photo.on.rectangle"
                                 )
+                                .frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.borderedProminent)
-                            
-                            if selectedItem != nil || selectedImage != nil{
-                                Button("Remove Photo",role: .destructive)
-                                {removePhoto()}
-                                    .buttonStyle(.borderless)
-                                    .font(.subheadline)
+
+                            if photoData != nil {
+                                Button {
+                                    showPhotoEditor = true
+                                } label: {
+                                    Label("Edit photo", systemImage: "slider.horizontal.3")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(.blue)
+                            }
+
+                            if photoData != nil || selectedImage != nil {
+                                Button(role: .destructive) {
+                                    removePhoto()
+                                } label: {
+                                    Label("Remove photo", systemImage: "trash")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.bordered)
+                                .tint(.red)
                             }
                         }
+                        .frame(maxWidth: 200, alignment: .leading)
                         Spacer(minLength: 0)
                     }
                 }
@@ -316,14 +345,14 @@ struct Registrationform1: View {
                     )
                     
                     validatedTextField(
-                        label: "Address line 2 *",
+                        label: "Address line 2 ",
                         placeholder: "Street/Area (optional)",
                         text: $addressLine2,
                         error: nil
                         
                     )
                     validatedTextField(
-                        label: "Address line 3 *",
+                        label: "Address line 3 ",
                         placeholder: "Landmark (optional)",
                         text: $addressLine3,
                         error: nil
@@ -472,8 +501,8 @@ struct Registrationform1: View {
                 
                 detailRow(icon: "calendar",
                           text: profile.dob.formatted(date: .abbreviated, time: .omitted))
-                detailRow(icon: "envelope.fill", text: profile.email)
-                detailRow(icon: "phone.fill", text: profile.phoneNumber)
+                detailRow(icon: "envelope", text: profile.email)
+                detailRow(icon: "phone", text: profile.phoneNumber)
                 detailRow(icon: "mappin.and.ellipse", text: profile.fullAddress)
                 
                 Divider()

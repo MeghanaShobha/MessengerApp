@@ -15,3 +15,4 @@ struct Registration_FormApp: App {
         }
     }
 }
+
