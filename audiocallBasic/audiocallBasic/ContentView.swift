@@ -6,7 +6,6 @@
 //
 
 
-
 import SwiftUI
 import SocketIO
 
@@ -20,7 +19,7 @@ struct ContentView: View {
 
     init() {
         let socketManager = SocketManager(
-            socketURL: URL(string: "http://localhost:3000")!,
+            socketURL: URL(string: "https://your-server-domain.com")!,
             config: [.log(true), .compress]
         )
 
