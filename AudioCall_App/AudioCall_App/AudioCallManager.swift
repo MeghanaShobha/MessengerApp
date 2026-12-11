@@ -219,7 +219,14 @@ final class AudioCallManager: NSObject, ObservableObject {
     @discardableResult
     private func createPeerConnection() -> Bool {
         let config = RTCConfiguration()
-        config.iceServers = [RTCIceServer(urlStrings: ["stun:stun.l.google.com:19302"])]
+        config.iceServers = [
+            RTCIceServer(urlStrings: ["stun:stun.l.google.com:19302"]),
+            RTCIceServer(
+                urlStrings: ["turn:YOUR_TURN_HOST:3478"],
+                username: "YOUR_USERNAME",
+                credential: "YOUR_PASSWORD"
+            )
+        ]
         config.sdpSemantics = .unifiedPlan
         config.continualGatheringPolicy = .gatherContinually
 

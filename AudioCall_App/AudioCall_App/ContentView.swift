@@ -5,11 +5,12 @@
 //  Created by Meghana IOS on 08/12/26.
 //
 
+
 import SwiftUI
 
 struct ContentView: View {
     
-    private let serverURL = "https://audiocall-xxxx.onrender.com"
+    private let serverURL = "https://friday-everyday-effective.ngrok-free.dev/"
 
     @State private var myUserId = ""
     @State private var socketService: CallSocketService?
@@ -17,7 +18,11 @@ struct ContentView: View {
 
     var body: some View {
         if let socketService, let manager {
-            DialerView(socketService: socketService, manager: manager)
+            DialerView(socketService: socketService, manager: manager) {
+                socketService.disconnect()
+                self.socketService = nil
+                self.manager = nil
+            }
         } else {
             VStack(spacing: 22) {
                 Image(systemName: "phone.circle.fill")
@@ -74,6 +79,7 @@ struct DialerView: View {
 
     @ObservedObject var socketService: CallSocketService
     @ObservedObject var manager: AudioCallManager
+    var onCallEnded: () -> Void
 
     @State private var receiverId = ""
 
@@ -133,12 +139,26 @@ struct DialerView: View {
             }
             .disabled(!socketService.isConnected || receiverId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             
-            Text("Ready to call")
-                .foregroundStyle(.blue)
+            Text(socketService.isConnected
+                 ? manager.statusText
+                 : (socketService.lastError ?? "Connecting to server..."))
+                .font(.footnote)
+                .foregroundStyle(socketService.isConnected ? .blue : .red)
+                .multilineTextAlignment(.center)
 
         }
         .padding(25)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .fullScreenCover(isPresented: Binding(
+            get: { manager.state != .idle },
+            set: { _ in }
+        ), onDismiss: onCallEnded) {
+            if manager.state == .incoming || manager.state == .calling {
+                IncomingCallView(manager: manager)
+            } else {
+                AudioCallView(manager: manager)   
+            }
+        }
        
 
     }
